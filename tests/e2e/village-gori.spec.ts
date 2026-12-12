@@ -52,7 +52,6 @@ test("복홀에서 고리를 선택하면 정보와 초상이 보인다", async 
     scene.activeCamera.radius = 12;
   });
   await page.waitForTimeout(500);
-  await page.screenshot({ path: test.info().outputPath("gori-near.png") });
   await clickNode(page, "gori");
   const info = page.getByRole("region", { name: "선택 정보", exact: true });
   await expect(
@@ -63,5 +62,4 @@ test("복홀에서 고리를 선택하면 정보와 초상이 보인다", async 
   await expect
     .poll(() => portrait.evaluate((img: HTMLImageElement) => img.naturalWidth))
     .toBeGreaterThan(0);
-  await page.screenshot({ path: test.info().outputPath("gori.png") });
 });
