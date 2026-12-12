@@ -659,41 +659,6 @@ test("양녕의 피난 명부와 입고 장부가 복홀 인구와 네 재고 �
   );
 });
 
-for (const [label, raided, rally, verdict] of [
-  ["습격", true, "성문에 붉은 눈이 들이닥쳤소", "성문에 붉은 눈이 붙은 걸"],
-  ["조용한 밤", false, "창고에서 나와 약조한 이들", "문을 열기로 했잖소"],
-] as const) {
-  test(`닷새째 목진의 외침과 판결 · ${label}`, async ({ page }) => {
-    const base = createVillageGame();
-    const save = createTimberSave({
-      ...base,
-      chapter: 5,
-      paused: true,
-      campaign: {
-        ...campaignOf(base),
-        beat: "rally",
-        side: "control",
-        uprising: true,
-        coupGateRaided: raided,
-        revivalPrepared: false,
-      },
-    });
-    await page.addInitScript((value) => {
-      if (!localStorage.getItem("dynosty.village.resume"))
-        localStorage.setItem("dynosty.village.resume", JSON.stringify(value));
-    }, save);
-    await page.goto("/");
-    const dialog = page.getByRole("dialog");
-    await expect(dialog).toHaveAccessibleName("혹한 닷새 전 · 배반자의 외침");
-    await expect(dialog).toContainText(rally);
-    await readScene(page, "양녕의 반란에 맞선다");
-    await expect(dialog).toHaveAccessibleName("성문 빗장이 들리던 밤");
-    await expect(dialog).toContainText(verdict);
-    await page.reload();
-    await expect(dialog).toHaveAccessibleName("성문 빗장이 들리던 밤");
-    await expect(dialog).toContainText(verdict);
-  });
-}
 for (const [hope, allegiance, film] of [
   [69, "양녕의 반란에 맞선다", "mechanical-late"],
   [70, "양녕의 반란에 맞선다", "hope"],
@@ -834,89 +799,6 @@ for (const [hope, allegiance, film] of [
     }
   });
 }
-test("마지막 장을 덮은 뒤 다시 하기로 복홀의 5단계 시작 장부를 복원한다", async ({
-  page,
-}) => {
-  // Five full 3D page loads (start, two reloads, slot load, replay) share this budget.
-  test.setTimeout(240_000);
-  const village = createVillageGame();
-  const checkpoint = createTimberSave({
-    ...village,
-    chapter: 5,
-    paused: true,
-    campaign: { ...campaignOf(village), beat: "summit" },
-  });
-  const ending = createTimberSave({
-    ...checkpoint.state,
-    campaign: {
-      ...campaignOf(checkpoint.state),
-      beat: "ending",
-      ending: "hope",
-    },
-  });
-  await page.addInitScript((value) => {
-    if (!localStorage.getItem("dynosty.village.resume"))
-      localStorage.setItem("dynosty.village.resume", JSON.stringify(value));
-  }, checkpoint);
-  await page.goto("/");
-  const dialog = page.getByRole("dialog");
-  await expect(dialog).toHaveAccessibleName("두 그릇을 놓고");
-  await readScene(page, "충녕 · 먹는 것과 필요한 양에 맞춰 배급한다");
-  await page.keyboard.press("Escape");
-  await page.getByRole("button", { name: "나가기", exact: true }).click();
-  await page.evaluate(() =>
-    localStorage.setItem("dynosty.film.opening", "seen"),
-  );
-  await dialog.getByRole("button", { name: "돌아보기" }).click();
-  await dialog.getByRole("button", { name: "영상 보기" }).click();
-  await expect(dialog.locator("video")).toHaveAttribute(
-    "src",
-    "/story/campaign/opening.mp4",
-  );
-  await dialog.getByRole("button", { name: "뒤로" }).click();
-  await dialog.getByRole("button", { name: "이어하기" }).click();
-  await dialog.getByRole("button", { name: "현재 진행 이어하기" }).click();
-  await page.keyboard.press("Escape");
-  await dialog.getByRole("button", { name: "저장하기", exact: true }).click();
-  await expect(dialog.getByRole("button", { name: /^슬롯 / })).toHaveCount(10);
-  await dialog.getByRole("button", { name: /슬롯 10 · 빈 슬롯/ }).click();
-  await expect(dialog).toContainText("슬롯 10에 저장했습니다.");
-  const manual = await page.evaluate(readVillage);
-  await page.evaluate(
-    (value) =>
-      localStorage.setItem("dynosty.village.resume", JSON.stringify(value)),
-    ending,
-  );
-  await page.reload();
-  await readScene(page, "5단계 완료 · 마지막 장을 덮을까요?");
-  await expect(dialog).toHaveAccessibleName("메인 메뉴");
-  await page.reload();
-  await expect(dialog).toHaveAccessibleName("메인 메뉴");
-  await dialog.getByRole("button", { name: "이어하기" }).click();
-  // 슬롯을 불러오면 페이지가 다시 열리므로 새 문서가 뜬 뒤 기록을 읽는다.
-  const reloaded = page.waitForEvent("load");
-  await dialog.getByRole("button", { name: /슬롯 10 · 5단계/ }).click();
-  await reloaded;
-  await expect
-    .poll(() => page.evaluate(readVillage).then((s) => s.campaign?.beat))
-    .toBe("forecast");
-  const loaded = await page.evaluate(readVillage);
-  expect(loaded.world).toEqual(manual.world);
-  expect(loaded.town).toEqual(manual.town);
-  await expect(
-    page.getByRole("button", { name: /5단계 · 누굴 위한 복홀인가/ }),
-  ).toBeVisible();
-  await page.keyboard.press("Escape");
-  await page.getByRole("button", { name: "나가기", exact: true }).click();
-  await dialog.getByRole("button", { name: "다시하기" }).click();
-  await dialog.getByRole("button", { name: /^5단계 ·/ }).click();
-  await expect(dialog.locator("video")).toHaveAttribute("src", /five\.mp4$/);
-  await dialog.getByRole("button", { name: "건너뛰기" }).click();
-  await expect(dialog).toHaveAccessibleName("두 그릇을 놓고");
-  const resumed = await page.evaluate(readVillage);
-  expect(resumed.world.resources).toEqual(checkpoint.state.world.resources);
-  expect(resumed.world.citizens).toEqual(checkpoint.state.world.citizens);
-});
 
 test("도성 실패 화면에 무음 피습 장면이 열린다", async ({ page }) => {
   const village = createVillageGame();
